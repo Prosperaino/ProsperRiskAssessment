@@ -1,0 +1,19 @@
+{
+  "name": "pra-managed-agents",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "bun --hot apps/api/src/server.ts",
+    "dev:web": "bun --filter pra-web dev",
+    "dev": "bun run dev:api & bun run dev:web",
+    "test:e2e": "bun run apps/api/src/test-run.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}

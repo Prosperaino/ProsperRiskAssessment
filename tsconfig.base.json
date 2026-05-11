@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM"],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": ["bun"],
+    "paths": {
+      "@pra/shared": ["./packages/shared/src/index.ts"],
+      "@pra/tools": ["./packages/tools/src/index.ts"],
+      "@pra/agents": ["./packages/agents/src/index.ts"]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "pra-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot src/server.ts",
+    "start": "bun src/server.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.2.0",
+    "@pra/agents": "workspace:*",
+    "@pra/shared": "workspace:*",
+    "@pra/tools": "workspace:*",
+    "hono": "^4.12.0"
+  }
+}

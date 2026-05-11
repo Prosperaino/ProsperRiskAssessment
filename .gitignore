@@ -1,0 +1,11 @@
+node_modules
+.env
+.env.local
+uploads/*
+!uploads/.gitkeep
+runs/
+.next
+dist
+*.log
+.DS_Store
+.bun
