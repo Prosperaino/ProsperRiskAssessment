@@ -1,7 +1,7 @@
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldAlert, Shield, ShieldCheck, AlertTriangle, CheckCircle2, MinusCircle } from 'lucide-react';
+import { ShieldAlert, Shield, ShieldCheck } from 'lucide-react';
 import type { Finding } from '@pra/shared';
 import { cn } from '@/lib/cn';
 
@@ -9,13 +9,6 @@ const SEV_STYLES = {
   high: { bg: 'bg-rose-50', text: 'text-rose-700', ring: 'ring-rose-200', icon: ShieldAlert },
   medium: { bg: 'bg-amber-50', text: 'text-amber-700', ring: 'ring-amber-200', icon: Shield },
   low: { bg: 'bg-stone-50', text: 'text-stone-600', ring: 'ring-stone-200', icon: ShieldCheck },
-} as const;
-
-const STATUS_STYLES = {
-  pending: { icon: MinusCircle, text: 'Venter på QC', cls: 'text-stone-500' },
-  verified: { icon: CheckCircle2, text: 'Verifisert', cls: 'text-emerald-600' },
-  rejected: { icon: AlertTriangle, text: 'Avvist', cls: 'text-rose-600' },
-  downgraded: { icon: AlertTriangle, text: 'Justert', cls: 'text-amber-600' },
 } as const;
 
 export function FindingsList({ findings }: { findings: Finding[] }) {
@@ -32,9 +25,7 @@ export function FindingsList({ findings }: { findings: Finding[] }) {
       <AnimatePresence>
         {sorted.map((f) => {
           const sev = SEV_STYLES[f.severity];
-          const stat = STATUS_STYLES[f.status ?? 'pending'];
           const SevIcon = sev.icon;
-          const StatIcon = stat.icon;
           return (
             <motion.div
               key={f.id}
@@ -55,17 +46,6 @@ export function FindingsList({ findings }: { findings: Finding[] }) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-sm font-semibold leading-tight">{f.title}</h3>
-                    <span className={cn('text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded', sev.bg, sev.text)}>
-                      {f.severity}
-                    </span>
-                    <span className={cn('text-[10px] inline-flex items-center gap-1', stat.cls)}>
-                      <StatIcon className="size-3" /> {stat.text}
-                    </span>
-                    {f.confidence !== undefined && (
-                      <span className="text-[10px] text-[--color-muted]">
-                        konf {(f.confidence * 100).toFixed(0)}%
-                      </span>
-                    )}
                   </div>
                   <p className="text-sm text-stone-700 mt-1.5 leading-relaxed">{f.description}</p>
                   {f.citations.length > 0 && (

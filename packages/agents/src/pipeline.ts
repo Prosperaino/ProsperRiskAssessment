@@ -3,7 +3,7 @@ import { runOrchestrator } from './orchestrator.js';
 import { runSpecialist } from './specialists.js';
 import { critiqueFinding } from './critics.js';
 import { runSynthesizer } from './synthesizer.js';
-import { type PraToolContext, pageImagesDirFor } from '@pra/tools';
+import { type PraToolContext, pageImagesDirFor, renderPage } from '@pra/tools';
 import { join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 
@@ -97,6 +97,25 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
     toolCtx,
     emit: emitWithTs,
   });
+
+  // 5) Ensure every cited page has a rendered PNG. Specialists only render
+  // pages they visually inspect; text-only citations would otherwise leave
+  // gaps in the faktasjekk-UI. renderPage is idempotent and caches on disk.
+  const citedPages = new Set<number>();
+  for (const f of report.findings) {
+    for (const c of f.citations ?? []) {
+      if (typeof c.page === 'number') citedPages.add(c.page);
+    }
+  }
+  if (citedPages.size > 0) {
+    await Promise.all(
+      [...citedPages].map((p) =>
+        renderPage(input.pdfPath, p, pageImagesDir).catch((err) => {
+          console.warn(`[pipeline] failed to render cited page ${p}:`, (err as Error).message);
+        }),
+      ),
+    );
+  }
 
   return { report, rawFindings, finalFindings };
 }

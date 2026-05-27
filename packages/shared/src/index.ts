@@ -72,6 +72,16 @@ export interface FinalReport {
   generatedAt: number;
 }
 
+export type FeedbackVerdict = 'agree' | 'disagree' | 'follow_up';
+
+export interface Feedback {
+  verdict?: FeedbackVerdict;
+  comment?: string;
+  /** Per-citation-link comments keyed by link index (0-based). */
+  linkComments?: Record<number, string>;
+  ts: number;
+}
+
 export interface RunRecord {
   runId: string;
   pdfPath: string;
@@ -81,6 +91,8 @@ export interface RunRecord {
   events: RunEvent[];
   report?: FinalReport;
   status: 'running' | 'done' | 'done_with_errors' | 'failed';
+  /** Per-finding user feedback (agree/disagree/follow-up + optional comment). */
+  feedbacks?: Record<string, Feedback>;
 }
 
 export const MODELS = {

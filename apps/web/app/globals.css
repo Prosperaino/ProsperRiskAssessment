@@ -45,3 +45,316 @@
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* ── Print-only elements (hidden on screen) ───────────────────────── */
+.print-cover,
+.print-header {
+  display: none;
+}
+
+/* The portal target for the cover lives at <body>'s first child. It's
+   invisible/zero-size on screen so it doesn't shift layout, and only its
+   .print-cover child (display:none on screen) becomes visible in print. */
+#pra-cover-portal {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ── PDF export via window.print() ────────────────────────────────────
+   When the user clicks "Last ned PDF", body gets .is-printing-report.
+   We hide every part of the app except the report itself, render a
+   Prosper-branded header + footer, and set page margins.
+   ──────────────────────────────────────────────────────────────────── */
+@page {
+  size: A4;
+  margin: 14mm 14mm 18mm;
+}
+/* Cover page (via .print-cover { page: cover }) uses 0 margins so the black
+   fills the page edge-to-edge. Since the cover is portalled directly under
+   <body>, this named-page rule applies reliably. */
+@page cover {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html, body {
+    background: white !important;
+    color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide app chrome — top header bar, nav, tabs, status pills, etc.
+     Scoped to "main > header" so the Report's own <header> (the Eiendom
+     address card inside .print-report) stays visible. */
+  body.is-printing-report main > header,
+  body.is-printing-report nav,
+  body.is-printing-report aside,
+  body.is-printing-report footer:not(.print-report footer),
+  body.is-printing-report [role="tablist"],
+  body.is-printing-report .no-print {
+    display: none !important;
+  }
+
+  /* Make the report fill the page width and strip on-screen padding. */
+  body.is-printing-report .print-report {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  /* Strip any visible parent wrappers (Next.js layout, AnimatePresence /
+     framer-motion shells around the report). Otherwise their inline transforms
+     and Tailwind paddings push the cover off-page. */
+  body.is-printing-report main,
+  body.is-printing-report main > div,
+  body.is-printing-report main > div > div {
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    transform: none !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+
+  /* The portal target is the FIRST child of <body> in the DOM. In print
+     we make it a normal block so its .print-cover child can take the page. */
+  body.is-printing-report #pra-cover-portal {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  /* Black cover page — uses named @page rule (cover) so margins are 0 only
+     for the cover. Rest of the document uses normal @page margins. */
+  body.is-printing-report .print-cover {
+    page: cover;
+    display: flex !important;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 22mm;
+    background: #0a0a0a !important;
+    color: white;
+    box-sizing: border-box;
+    width: 210mm;
+    height: 297mm;
+    padding: 36mm 28mm;
+    margin: 0;
+    page-break-after: always;
+    break-after: page;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    overflow: hidden;
+  }
+  .print-cover-top {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .print-cover-logo {
+    width: 72px;
+    height: auto;
+    filter: invert(1);
+    flex-shrink: 0;
+  }
+  .print-cover-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .print-cover-wordmark {
+    font-family: ui-sans-serif, system-ui, -apple-system, "SF Pro Display",
+      "Segoe UI", sans-serif;
+    font-weight: 700;
+    font-size: 42px;
+    letter-spacing: -0.028em;
+    color: white;
+    line-height: 1;
+  }
+  .print-cover-tagline {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 11pt;
+    color: rgba(255, 255, 255, 0.55);
+    letter-spacing: 0.01em;
+    font-weight: 400;
+  }
+  .print-cover-body {
+    padding-top: 0;
+  }
+  .print-cover-eyebrow {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.55);
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+  .print-cover-title {
+    font-family: ui-sans-serif, system-ui, -apple-system, "SF Pro Display",
+      "Segoe UI", sans-serif;
+    font-size: 46pt;
+    font-weight: 700;
+    letter-spacing: -0.028em;
+    color: white;
+    line-height: 1.05;
+    margin: 0 0 4mm 0;
+    max-width: 150mm;
+  }
+  .print-cover-subtitle {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 17pt;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.7);
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    margin-bottom: 8mm;
+    max-width: 150mm;
+  }
+  .print-cover-address {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 14pt;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.85);
+    line-height: 1.4;
+    max-width: 160mm;
+    padding-top: 7mm;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .print-cover-foot {
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    padding-top: 7mm;
+    width: 100%;
+  }
+  .print-cover-info {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 11.5pt;
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.75);
+    margin: 0 0 6mm 0;
+    max-width: 150mm;
+  }
+  .print-cover-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 9.5pt;
+    color: rgba(255, 255, 255, 0.55);
+    letter-spacing: 0.04em;
+    max-width: 154mm;
+  }
+
+  /* Print-only Prosper header — sits at the top of pages 2 onwards. */
+  body.is-printing-report .print-header {
+    display: block !important;
+    margin: 0 0 10mm 0;
+    padding-bottom: 5mm;
+    border-bottom: 1.5px solid #1a1a1a;
+  }
+  .print-header-inner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .print-logo-mark {
+    width: 34px;
+    height: auto;
+    color: #0a0a0a;
+    flex-shrink: 0;
+  }
+  .print-wordmark {
+    font-family: ui-sans-serif, system-ui, -apple-system, "SF Pro Display",
+      "Segoe UI", sans-serif;
+    font-weight: 700;
+    font-size: 26px;
+    letter-spacing: -0.025em;
+    color: #0a0a0a;
+    line-height: 1;
+  }
+  .print-rule {
+    flex: 0 0 18px;
+    height: 1.5px;
+    background: #1a1a1a;
+    margin: 0 6px;
+  }
+  .print-tag {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+    color: #404040;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  /* Tighten the Eiendom-header for paper (it has py/pb/mt designed for screen). */
+  body.is-printing-report .print-report > header {
+    padding-bottom: 4mm !important;
+    margin-bottom: 6mm !important;
+  }
+  body.is-printing-report .print-report > section {
+    margin-top: 6mm !important;
+  }
+
+
+  /* Tighten card backgrounds for ink-friendly printing, keep coloured pills. */
+  body.is-printing-report .print-report .bg-\[--color-card\] {
+    background: white !important;
+    border-color: #d4d4d4 !important;
+  }
+
+  /* Findings flow across pages, but never leave fewer than 3 lines orphaned
+     at the bottom or 3 widowed at the top of a new page. */
+  body.is-printing-report .print-report .space-y-3 > * {
+    break-inside: auto;
+    page-break-inside: auto;
+    orphans: 3;
+    widows: 3;
+  }
+  body.is-printing-report .print-report h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  body.is-printing-report .print-report h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  /* Section headings should not be orphaned at the bottom of a page. */
+  body.is-printing-report .print-report section > div:first-child {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Show the markdown <details> blocks fully open in print. */
+  body.is-printing-report .print-report details {
+    display: block;
+  }
+  body.is-printing-report .print-report details > summary {
+    display: none;
+  }
+
+  /* Typography polish for paper. */
+  body.is-printing-report .print-report h1 { font-size: 22pt; }
+  body.is-printing-report .print-report h2 { font-size: 11pt; }
+  body.is-printing-report .print-report h3 { font-size: 11pt; }
+  body.is-printing-report .print-report p,
+  body.is-printing-report .print-report li {
+    font-size: 10.5pt;
+    line-height: 1.55;
+    color: #1a1a1a;
+  }
+
+}

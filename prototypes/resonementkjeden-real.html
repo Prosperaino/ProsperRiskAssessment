@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Resonementkjeden — ekte data</title>
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --card: #ffffff;
+    --ink: #1a1a1a;
+    --ink-soft: #6b6b6b;
+    --ink-faint: #9a9a9a;
+    --line: #e6e3dc;
+    --line-strong: #d2cec3;
+    --mark: #fff3a3;
+    --mark-strong: #ffd84a;
+    --accent: #2d4ac7;
+    --accent-soft: #eef0fc;
+    --bad: #c8392a;
+    --bad-soft: #fbeae7;
+    --good: #2a7a52;
+    --good-soft: #e8f3ed;
+    --warn: #b97a17;
+    --warn-soft: #fbf3e0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 980px; margin: 0 auto; padding: 28px 24px 80px; }
+
+  /* ── Toolbar ─────────────────────────────────────────── */
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 20px;
+    font-size: 13px;
+  }
+  .toolbar .lbl { color: var(--ink-faint); font-size: 11px;
+    text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .toolbar select { font: inherit; padding: 6px 10px; border-radius: 7px;
+    border: 1px solid var(--line); background: white; color: var(--ink);
+    max-width: 520px; }
+  .toolbar .meta { color: var(--ink-soft); font-size: 12px; margin-left: auto; }
+  .toolbar .pdf-link { color: var(--accent); text-decoration: none; font-weight: 500; }
+  .toolbar .pdf-link:hover { text-decoration: underline; }
+
+  /* ── Finding header ──────────────────────────────────── */
+  .finding-head {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 22px 26px; margin-bottom: 22px;
+  }
+  .finding-head .crumbs { font-size: 12px; color: var(--ink-faint);
+    letter-spacing: .04em; text-transform: uppercase; margin-bottom: 10px; }
+  .finding-head h1 { font-size: 22px; line-height: 1.3; margin: 0 0 14px;
+    font-weight: 600; letter-spacing: -.01em; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: #fafaf7; color: var(--ink-soft);
+    font-weight: 500; }
+  .badge.sev-high { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+  .badge.sev-medium { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .badge.sev-low { background: #eef2ec; color: #5a6b56; border-color: transparent; }
+  .badge.ok { background: var(--good-soft); color: var(--good); border-color: transparent; }
+  .badge.disp { background: var(--bad-soft); color: var(--bad); border-color: transparent; display: none; }
+  .badges.is-disputed .ok { display: none; }
+  .badges.is-disputed .disp { display: inline-block; }
+
+  /* ── Chain ──────────────────────────────────────────── */
+  .chain { position: relative; }
+  .chain::before {
+    content: ""; position: absolute; left: 27px; top: 22px; bottom: 22px;
+    width: 2px; background: var(--line-strong); border-radius: 2px; z-index: 0;
+  }
+
+  .link {
+    position: relative; background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px 22px 18px 60px; margin: 14px 0;
+    transition: border-color .18s, background .18s;
+  }
+  .link:hover { border-color: var(--line-strong); }
+  .link.disputed { border-color: var(--bad); background: #fdf6f5; }
+  .link.disputed .id-pill { background: var(--bad); color: white; }
+
+  .id-pill {
+    position: absolute; left: 14px; top: 18px;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--accent); color: white;
+    display: grid; place-items: center;
+    font-weight: 600; font-size: 13px; letter-spacing: .02em;
+    box-shadow: 0 0 0 4px var(--bg); z-index: 1;
+  }
+  .link-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+  .link-title { font-size: 16px; font-weight: 600; line-height: 1.4; margin: 4px 0 2px; }
+  .link-sub { font-size: 13px; color: var(--ink-soft); margin: 0; }
+  .link-actions { display: flex; gap: 6px; flex-shrink: 0; padding-top: 4px; }
+
+  .toggle {
+    border: 1px solid var(--line); background: white; color: var(--ink-soft);
+    font-size: 12px; padding: 5px 10px; border-radius: 7px; cursor: pointer;
+    font-family: inherit; transition: all .15s; user-select: none;
+  }
+  .toggle:hover { border-color: var(--line-strong); color: var(--ink); }
+  .toggle.active { background: var(--bad); color: white; border-color: var(--bad); }
+  .expander { font-size: 12px; color: var(--ink-faint); padding-top: 4px;
+    cursor: pointer; user-select: none; transition: transform .15s; }
+  .link.open .expander { transform: rotate(0); }
+
+  /* ── Evidence area ──────────────────────────────────── */
+  .evidence { display: none; margin-top: 14px; padding-top: 16px; border-top: 1px dashed var(--line); }
+  .link.open .evidence { display: block; }
+  .evidence-row { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: stretch; }
+  @media (max-width: 760px) { .evidence-row { grid-template-columns: 1fr; } }
+
+  /* PDF page snippet (real image) */
+  .pdf-snippet {
+    background: #f4f1ea; border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px; position: relative;
+  }
+  .pdf-snippet .meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--ink-faint); letter-spacing: .06em;
+    text-transform: uppercase; font-weight: 600; margin-bottom: 8px; padding: 0 2px;
+  }
+  .pdf-snippet .meta a { color: var(--accent); text-decoration: none; font-weight: 500;
+    text-transform: none; letter-spacing: 0; }
+  .pdf-snippet .meta a:hover { text-decoration: underline; }
+  .pdf-snippet .page-img {
+    width: 100%; display: block; background: #fff;
+    border: 1px solid #d8d2bf; border-radius: 4px;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.03), 0 6px 16px -6px rgba(0,0,0,0.12);
+    cursor: zoom-in; transition: transform .15s, box-shadow .15s;
+    max-height: 480px; object-fit: contain; object-position: top;
+  }
+  .pdf-snippet .page-img:hover { box-shadow: 0 1px 0 rgba(0,0,0,0.04), 0 10px 24px -8px rgba(0,0,0,0.18); }
+  .pdf-snippet .skel {
+    aspect-ratio: 1 / 1.41; background: linear-gradient(180deg, #ede9dd 0%, #e5e1d4 100%);
+    border-radius: 4px; display: grid; place-items: center;
+    color: var(--ink-faint); font-size: 12px;
+  }
+
+  .quote-card {
+    background: #faf8f3; border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 16px;
+    display: flex; flex-direction: column;
+  }
+  .quote-card .qmeta {
+    font-size: 11px; color: var(--ink-faint); letter-spacing: .06em;
+    text-transform: uppercase; font-weight: 600; margin-bottom: 8px;
+  }
+  .quote-card .qbody {
+    font-family: "Georgia", "Charter", serif; font-style: italic;
+    font-size: 14px; line-height: 1.6; color: #2a2a2a; flex: 1;
+  }
+  .quote-card .qbody::before { content: "\201C"; font-size: 28px; color: var(--ink-faint);
+    line-height: 0; vertical-align: -10px; margin-right: 4px; }
+  .quote-card .qbody::after { content: "\201D"; font-size: 28px; color: var(--ink-faint);
+    line-height: 0; vertical-align: -10px; margin-left: 2px; }
+  .quote-card .qsource {
+    margin-top: 10px; font-size: 11px; color: var(--ink-soft);
+    padding-top: 8px; border-top: 1px dotted var(--line-strong);
+  }
+  .quote-card .qsource b { color: var(--ink); }
+
+  /* photo-evidence badge */
+  .photo-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--accent-soft); color: var(--accent);
+    font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+    font-weight: 600; letter-spacing: .03em;
+  }
+
+  /* ── Connector arrows ───────────────────────────────── */
+  .connector {
+    position: relative; height: 28px; display: flex; justify-content: center;
+    align-items: center; pointer-events: none;
+  }
+  .connector .label {
+    background: var(--bg); padding: 0 10px; font-size: 11px; color: var(--ink-faint);
+    letter-spacing: .08em; text-transform: uppercase; font-weight: 600; z-index: 1;
+  }
+
+  /* ── Conclusion ─────────────────────────────────────── */
+  .conclusion {
+    margin-top: 22px; position: relative; padding: 26px 28px 26px 60px;
+    background: #1a1a1a; color: white; border-radius: 14px;
+  }
+  .conclusion .id-pill { background: white; color: #1a1a1a; box-shadow: 0 0 0 4px var(--bg); }
+  .conclusion .lead { font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: rgba(255,255,255,.55); font-weight: 600; margin-bottom: 8px; }
+  .conclusion h2 { margin: 0 0 12px; font-size: 19px; line-height: 1.4;
+    font-weight: 600; letter-spacing: -.005em; }
+  .conclusion .desc {
+    font-size: 13.5px; line-height: 1.6; color: rgba(255,255,255,.78);
+    max-height: 8.5em; overflow: hidden; position: relative;
+  }
+  .conclusion.expanded .desc { max-height: none; }
+  .conclusion .desc-more {
+    margin-top: 4px; font-size: 12px; color: rgba(255,255,255,.6);
+    cursor: pointer; user-select: none;
+  }
+  .conclusion .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .conclusion .actions button {
+    background: rgba(255,255,255,.1); color: white; border: 1px solid rgba(255,255,255,.18);
+    padding: 7px 12px; border-radius: 7px; font-size: 13px; cursor: pointer; font-family: inherit;
+    transition: background .15s;
+  }
+  .conclusion .actions button:hover { background: rgba(255,255,255,.18); }
+  .conclusion .actions button.primary { background: white; color: #1a1a1a; border-color: white; font-weight: 600; }
+
+  .conclusion.is-disputed { background: var(--bad); }
+  .conclusion .dispute-banner {
+    display: none; margin-top: 14px; padding: 10px 12px;
+    background: rgba(255,255,255,.12); border-radius: 8px;
+    font-size: 13px; line-height: 1.5;
+  }
+  .conclusion.is-disputed .dispute-banner { display: block; }
+
+  /* ── Lightbox ───────────────────────────────────────── */
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(20, 18, 14, 0.92);
+    display: none; justify-content: center; align-items: center;
+    z-index: 100; padding: 32px;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img {
+    max-width: 100%; max-height: 100%; object-fit: contain;
+    box-shadow: 0 8px 40px rgba(0,0,0,.5); border-radius: 4px; background: white;
+  }
+  .lightbox .close {
+    position: absolute; top: 16px; right: 20px; color: white;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 8px; padding: 8px 14px; cursor: pointer; font: inherit;
+  }
+  .lightbox .pagelbl {
+    position: absolute; top: 18px; left: 22px; color: rgba(255,255,255,.7);
+    font-size: 13px; letter-spacing: .04em;
+  }
+
+  /* ── States ─────────────────────────────────────────── */
+  .loading, .error {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 40px 24px; text-align: center; color: var(--ink-soft); font-size: 14px;
+  }
+  .error { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+  .error code { background: rgba(0,0,0,.06); padding: 2px 6px; border-radius: 4px;
+    font-size: 12.5px; }
+
+  .footer-note {
+    margin-top: 28px; font-size: 12px; color: var(--ink-faint);
+    text-align: center; line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── Toolbar ─────────────────────────────────────────── -->
+  <section class="toolbar">
+    <div>
+      <div class="lbl">Run</div>
+      <select id="run-select"></select>
+    </div>
+    <div>
+      <div class="lbl">Funn</div>
+      <select id="finding-select"></select>
+    </div>
+    <div class="meta" id="meta"></div>
+  </section>
+
+  <div id="content">
+    <div class="loading">Laster …</div>
+  </div>
+
+  <p class="footer-note">
+    Klikk på en PDF-side for å åpne i full størrelse · Klikk <b>Uenig</b> på et ledd for å bestride
+  </p>
+</div>
+
+<!-- ── Lightbox ──────────────────────────────────────────── -->
+<div class="lightbox" id="lightbox">
+  <div class="pagelbl" id="lightbox-label"></div>
+  <button class="close" id="lightbox-close">Lukk ✕</button>
+  <img id="lightbox-img" src="" alt="" />
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────
+// 1. Config — discover runs via directory listing
+// ─────────────────────────────────────────────────────────────────
+const params = new URLSearchParams(location.search);
+const initialRun = params.get('run') || '948f59e0-ce29-46e9-a408-862315a426e5';
+const initialFinding = parseInt(params.get('finding') || '4', 10);
+
+// Preferred runs we know have rich findings + rendered pages
+const KNOWN_RUNS = [
+  { id: '948f59e0-ce29-46e9-a408-862315a426e5', label: 'Sukkersletta 9 (Larvik)' },
+  { id: '0f941fb3-ee44-465f-b350-9c5b3ccb60b3', label: '0f941fb3 — Sjøbod 2017' },
+  { id: 'e59e6478', label: 'e59e6478' },
+  { id: 'cd3e9ad5', label: 'cd3e9ad5' },
+  { id: '01e6a918-a1ce-4f8a-9f78-f0f67ac38c49', label: 'Kåres vei 32 (Oslo)' },
+];
+
+// ─────────────────────────────────────────────────────────────────
+// 2. State
+// ─────────────────────────────────────────────────────────────────
+let state = {
+  runId: initialRun,
+  findingIdx: initialFinding,
+  run: null,
+  disputed: new Set(),
+};
+
+// ─────────────────────────────────────────────────────────────────
+// 3. Fetch + render
+// ─────────────────────────────────────────────────────────────────
+async function loadRun(runId) {
+  const url = `../runs/${runId}/run.json`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Kunne ikke laste run.json — sjekk at http-serveren er startet fra prosjektroten.`);
+  return await r.json();
+}
+
+async function resolveFullRunId(prefix) {
+  // If user passes only a prefix (8-char id), find the matching directory.
+  // We try the prefix as-is first, then a known full id, otherwise pick longest match.
+  const candidates = KNOWN_RUNS.map(r => r.id);
+  if (candidates.includes(prefix)) return prefix;
+  // try exact
+  try { const r = await fetch(`../runs/${prefix}/run.json`, { method: 'HEAD' }); if (r.ok) return prefix; } catch {}
+  // try known full ids matching prefix
+  const match = candidates.find(c => c.startsWith(prefix));
+  return match || prefix;
+}
+
+function pageImageUrl(runId, pdfName, page) {
+  const base = pdfName.replace(/\.pdf$/i, '');
+  return `../runs/${runId}/page-images/${base}_p${page}.png`;
+}
+
+function severityClass(sev) {
+  if (sev === 'high') return 'sev-high';
+  if (sev === 'medium') return 'sev-medium';
+  return 'sev-low';
+}
+function severityLabel(sev) {
+  return ({ high: 'Høy alvorlighet', medium: 'Medium alvorlighet', low: 'Lav alvorlighet' })[sev] || sev;
+}
+
+// Heuristic: if quote contains "Bilde viser" or starts with image-y words, mark as photo
+function isPhotoCitation(q) {
+  return /^bilde\s+viser|fotograf|foto av|^bilde\b/i.test((q || '').trim());
+}
+
+function reasoningLabel(citation, idx, total) {
+  if (isPhotoCitation(citation.quote)) {
+    return idx === 0 ? 'Fysisk bevis: konstruksjonen er synlig i salgsoppgaven' :
+                       'Bekreftet av tilleggsbilde fra samme dokument';
+  }
+  if (idx === total - 1) return 'Eiendomskontekst og forutsetninger';
+  return 'Plan- og dokumentgrunnlag';
+}
+
+function chainConnector(idx) {
+  return idx === 0 ? 'først' : idx === 1 ? 'og videre' : 'samt';
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 4. Render
+// ─────────────────────────────────────────────────────────────────
+function render() {
+  const content = document.getElementById('content');
+  const meta = document.getElementById('meta');
+  if (!state.run) {
+    content.innerHTML = '<div class="loading">Laster …</div>';
+    return;
+  }
+  const run = state.run;
+  const report = run.report;
+  if (!report || !report.findings) {
+    content.innerHTML = '<div class="error">Ingen rapport tilgjengelig for denne run.</div>';
+    return;
+  }
+  const finding = report.findings[state.findingIdx];
+  if (!finding) {
+    content.innerHTML = '<div class="error">Funn ikke funnet.</div>';
+    return;
+  }
+
+  meta.innerHTML = `<a class="pdf-link" href="../runs/${state.runId}/${run.pdfName}" target="_blank">${run.pdfName} ↗</a>`;
+
+  const citations = finding.citations || [];
+  const sev = finding.severity || 'low';
+
+  const linksHtml = citations.map((c, idx) => {
+    const photoMode = isPhotoCitation(c.quote);
+    return `
+    <div class="connector"><span class="label">↓ ${idx === 0 ? '' : chainConnector(idx)}</span></div>
+    <article class="link open" data-link="L${idx+1}" data-idx="${idx}">
+      <div class="id-pill">L${idx+1}</div>
+      <div class="link-head">
+        <div>
+          <div class="link-title">${reasoningLabel(c, idx, citations.length)}${photoMode ? ' <span class="photo-badge">📷 foto</span>' : ''}</div>
+          <p class="link-sub">Side ${c.page} · ${c.source || 'document_text'}</p>
+        </div>
+        <div class="link-actions">
+          <button class="toggle" data-toggle="L${idx+1}">Uenig</button>
+          <span class="expander">▾</span>
+        </div>
+      </div>
+      <div class="evidence">
+        <div class="evidence-row">
+          <div class="pdf-snippet">
+            <div class="meta">
+              <span>${run.pdfName.replace(/_/g, ' ').replace(/\.pdf$/i, '')} — side ${c.page}</span>
+              <a href="${pageImageUrl(state.runId, run.pdfName, c.page)}" target="_blank">åpne →</a>
+            </div>
+            <img class="page-img" loading="lazy"
+                 src="${pageImageUrl(state.runId, run.pdfName, c.page)}"
+                 alt="Side ${c.page}"
+                 data-page="${c.page}"
+                 onerror="this.outerHTML='<div class=\\'skel\\'>Side ${c.page} — bilde ikke funnet</div>'" />
+          </div>
+          <div class="quote-card">
+            <div class="qmeta">AI-ekstrahert sitat fra side ${c.page}</div>
+            <div class="qbody">${escapeHtml(c.quote || '')}</div>
+            <div class="qsource">
+              <b>Kilde:</b> ${escapeHtml(c.source || 'document_text')}
+              ${photoMode ? '<br><b>Type:</b> visuell observasjon fra bilde' : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+
+  // first connector goes before first L (between header and L1) — special-case
+  const headHtml = `
+    <section class="finding-head">
+      <div class="crumbs">Faktasjekk · ${report.address || ''} · Funn ${state.findingIdx + 1} av ${report.findings.length}</div>
+      <h1>${escapeHtml(finding.title)}</h1>
+      <div class="badges" id="finding-badges">
+        <span class="badge ${severityClass(sev)}">${severityLabel(sev)}</span>
+        <span class="badge ok">✓ ${finding.status === 'verified' ? 'Verifisert' : (finding.status || 'Klar')}</span>
+        <span class="badge disp">⚠ Under tvil — bestridt</span>
+        <span class="badge">Konfidens ${Math.round((finding.confidence || 0) * 100)}%</span>
+        <span class="badge">${citations.length} kilder</span>
+      </div>
+    </section>
+  `;
+
+  const concl = `
+    <section class="conclusion" id="conclusion">
+      <div class="id-pill">∴</div>
+      <div class="lead">Konklusjon</div>
+      <h2>${escapeHtml(finding.title)}</h2>
+      <div class="desc">${escapeHtml(finding.description || '').replace(/\n/g, '<br>')}</div>
+      <div class="desc-more" id="desc-more">les hele forklaringen ▾</div>
+      <div class="dispute-banner" id="dispute-banner">
+        <b>Under tvil.</b> Bestridte ledd: <span id="disputed-links">—</span>.
+      </div>
+      <div class="actions">
+        <button class="primary">Generér korrigeringstekst</button>
+        <button>Lag spørsmål til selger</button>
+        <button>Eksportér bevis-pakke</button>
+      </div>
+    </section>
+  `;
+
+  content.innerHTML = headHtml + '<div class="chain">' + linksHtml + concl + '</div>';
+  state.disputed.clear();
+  attachHandlers();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 5. Handlers
+// ─────────────────────────────────────────────────────────────────
+function attachHandlers() {
+  // expand/collapse links
+  document.querySelectorAll('.link').forEach(link => {
+    const head = link.querySelector('.link-head');
+    head.addEventListener('click', (e) => {
+      if (e.target.closest('.toggle')) return;
+      link.classList.toggle('open');
+      const exp = link.querySelector('.expander');
+      exp.textContent = link.classList.contains('open') ? '▾' : '▸';
+    });
+  });
+
+  // disagree toggles
+  document.querySelectorAll('.toggle').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.toggle;
+      const link = document.querySelector(`.link[data-link="${id}"]`);
+      const active = btn.classList.toggle('active');
+      link.classList.toggle('disputed', active);
+      btn.textContent = active ? 'Bestridt ✓' : 'Uenig';
+      if (active) state.disputed.add(id); else state.disputed.delete(id);
+      refreshDispute();
+    });
+  });
+
+  // image lightbox
+  document.querySelectorAll('.page-img').forEach(img => {
+    img.addEventListener('click', () => openLightbox(img.src, img.dataset.page));
+  });
+
+  // expand description
+  const dm = document.getElementById('desc-more');
+  if (dm) dm.addEventListener('click', () => {
+    const c = document.getElementById('conclusion');
+    const exp = c.classList.toggle('expanded');
+    dm.textContent = exp ? 'skjul ▴' : 'les hele forklaringen ▾';
+  });
+}
+
+function refreshDispute() {
+  const concl = document.getElementById('conclusion');
+  const banner = document.getElementById('disputed-links');
+  const badges = document.getElementById('finding-badges');
+  if (!concl) return;
+  if (state.disputed.size === 0) {
+    concl.classList.remove('is-disputed');
+    badges.classList.remove('is-disputed');
+  } else {
+    concl.classList.add('is-disputed');
+    badges.classList.add('is-disputed');
+    banner.textContent = [...state.disputed].sort().join(', ');
+  }
+}
+
+function openLightbox(src, page) {
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox-label').textContent = `Side ${page}`;
+  document.getElementById('lightbox').classList.add('open');
+}
+document.getElementById('lightbox-close').addEventListener('click', () =>
+  document.getElementById('lightbox').classList.remove('open'));
+document.getElementById('lightbox').addEventListener('click', (e) => {
+  if (e.target.id === 'lightbox') document.getElementById('lightbox').classList.remove('open');
+});
+
+// ─────────────────────────────────────────────────────────────────
+// 6. Selectors
+// ─────────────────────────────────────────────────────────────────
+function populateRunSelect() {
+  const sel = document.getElementById('run-select');
+  sel.innerHTML = KNOWN_RUNS.map(r => `<option value="${r.id}" ${r.id === state.runId ? 'selected' : ''}>${r.label}</option>`).join('');
+  sel.addEventListener('change', async () => {
+    state.runId = sel.value;
+    state.findingIdx = 0;
+    await loadAndRender();
+  });
+}
+
+function populateFindingSelect() {
+  const sel = document.getElementById('finding-select');
+  if (!state.run || !state.run.report) { sel.innerHTML = ''; return; }
+  const findings = state.run.report.findings || [];
+  sel.innerHTML = findings.map((f, i) => {
+    const pages = (f.citations || []).map(c => c.page).join(',');
+    return `<option value="${i}" ${i === state.findingIdx ? 'selected' : ''}>${(f.severity || '?').toUpperCase()} · ${f.title.substring(0, 60)}${f.title.length > 60 ? '…' : ''} · s.${pages}</option>`;
+  }).join('');
+  sel.onchange = () => { state.findingIdx = parseInt(sel.value, 10); render(); };
+}
+
+async function loadAndRender() {
+  document.getElementById('content').innerHTML = '<div class="loading">Laster ekte run …</div>';
+  try {
+    const fullId = await resolveFullRunId(state.runId);
+    state.runId = fullId;
+    state.run = await loadRun(fullId);
+    populateFindingSelect();
+    render();
+  } catch (e) {
+    document.getElementById('content').innerHTML = `
+      <div class="error">
+        <p><b>Kunne ikke laste ekte data.</b></p>
+        <p>${escapeHtml(e.message)}</p>
+        <p>Start statisk server fra prosjektroten:<br>
+        <code>cd /Users/fredrikskauen/projects/PRA_managed_agents && python3 -m http.server 8000</code><br>
+        og åpne <code>http://localhost:8000/prototypes/resonementkjeden-real.html</code>
+        </p>
+      </div>`;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 7. Boot
+// ─────────────────────────────────────────────────────────────────
+populateRunSelect();
+loadAndRender();
+</script>
+</body>
+</html>

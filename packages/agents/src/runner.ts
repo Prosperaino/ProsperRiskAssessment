@@ -58,17 +58,18 @@ export async function runAgent(input: AgentRunInput): Promise<AgentRunResult> {
   let aggregatedText = '';
   let usage: AgentRunResult['usage'];
 
-  const builtins = ['Read', 'Bash', 'Grep', 'Glob', 'WebFetch', 'WebSearch'];
   const opts: Options = {
     model: input.model,
     systemPrompt: input.systemPrompt,
     maxTurns: input.maxTurns ?? 30,
     permissionMode: 'bypassPermissions',
     mcpServers: { pra: mcp },
-    // Restrict to exactly these built-ins so the model doesn't waste turns
-    // on ToolSearch / other deferred-tool discovery flows.
-    tools: builtins,
-    allowedTools: [...toolNames, ...builtins],
+    // No built-in tools — agents must use the MCP server exclusively.
+    // Giving agents Bash/Read/Glob caused them to bypass mcp__pra__pdf_*
+    // tools and attempt to render PDFs directly via shell (python fitz,
+    // pdftoppm etc.), wasting turns and producing inconsistent results.
+    tools: [],
+    allowedTools: toolNames,
     env: {
       ...process.env,
       HOME: CLAUDE_SANDBOX_HOME,

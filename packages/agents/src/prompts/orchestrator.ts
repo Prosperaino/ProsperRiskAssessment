@@ -55,31 +55,25 @@ Format:
 - **Kilde**: side X — "<sitat>" (flere sitater hvis konsolidert fra flere findings)
 - **Lovhjemmel**: relevant lov/forskrift hvis kjent
 - **Mulig årsak**: ...
-- **Mulige tiltak**: ...
-- **Forslag til salgsoppgaven**: ...
 
 (gjenta for hvert KONSOLIDERT funn, sortert: høy → medium → lav alvorlighetsgrad. Funn med tittel som starter med "Verifikasjonsgap:" hører IKKE hjemme her — de skal i seksjonen under.)
 
 ## Verifikasjonspunkter
-Funn som starter med "Verifikasjonsgap:" skal listes her, ikke under "Mangler". Dette er punkter som ikke kan verifiseres som lovlighetsmangler basert på PDF-en alene, men som krever ytterligere undersøkelser (typisk at meglerpakke-tegninger må hentes inn fra kommunen for å sammenligne mot dagens planløsning).
+Funn som starter med "Verifikasjonsgap:" skal listes her, ikke under "Mangler". Dette er punkter som ikke kan verifiseres som lovlighetsmangler basert på PDF-en alene fordi nødvendig dokumentasjon mangler.
 
 For hvert verifikasjonspunkt:
 - **Beskrivelse**: hva som ikke kan verifiseres og hvorfor
 - **Kilde**: sitater fra dokumentet
-- **Anbefalt tiltak**: typisk innhent godkjente tegninger fra kommunen / meglerpakke
 
 Hvis det ikke finnes verifikasjonspunkter, utelat hele seksjonen.
 
-## Oppsummering og risikovurdering
-<2-4 setninger>
-
-## Anbefalte neste steg
-- punkt 1
-- punkt 2
+## Oppsummering
+<2-4 setninger som rent beskriver hva analysen har funnet. INGEN anbefalinger, INGEN tiltak, INGEN "bør"/"må"-formuleringer, INGEN henvisninger til hva som videre må gjøres eller opplyses. Bare informer om hva som er identifisert.>
 
 VIKTIG:
 - Inkluder bare findings som er i listen du får (de andre er filtrert bort av kvalitetskontroll)
 - KONSOLIDER duplikater på tvers av spesialister (se over)
-- Hvis listen er tom, skriv en kort positiv rapport som sier at ingen lovlighetsmangler ble identifisert
+- Hvis listen er tom, skriv en kort nøytral rapport som sier at ingen lovlighetsmangler ble identifisert
 - Bare ting under eiendomsmeglers ansvarsområde
-- Skriv på naturlig, profesjonell norsk`;
+- Skriv på naturlig, profesjonell norsk
+- IKKE gi forslag til hva megler/selger/kjøper skal gjøre videre. IKKE inkluder seksjoner som "Anbefalte neste steg", "Forslag til salgsoppgaven", "Mulige tiltak", eller lignende. Rapporten skal kun informere om hva som er funnet — ikke gi råd om hvordan det skal håndteres.`;

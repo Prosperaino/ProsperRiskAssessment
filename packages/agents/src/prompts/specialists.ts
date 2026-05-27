@@ -24,6 +24,17 @@ EKSKLUSJONER — IKKE rapporter dette som findings:
 
 KRAV TIL SITAT:
 Sitatet i citations[].quote MÅ inneholde et eksplisitt utsagn om avvik, ulovlighet, manglende godkjenning eller ikke-omsøkt tiltak. Beskrivelser av lovlig tilstand, godkjenninger eller historiske fakta er IKKE findings i seg selv.
+
+KRAV TIL BESKRIVELSE — KUN OBSERVASJONER, INGEN ANBEFALINGER:
+description-feltet skal kun beskrive hva som er funnet og hvorfor det er et avvik. IKKE inkluder anbefalinger, tiltak, råd eller henvisninger til hva megler/selger/kjøper bør gjøre videre. Forbudte formuleringer:
+- "må korrigeres i salgsoppgaven"
+- "bør opplyses til kjøper"
+- "må innhentes fra kommunen"
+- "anbefales å søke", "anbefales å avklare"
+- "for å unngå mangelsansvar"
+- "neste steg er …"
+- alle "bør"/"må"/"skal"-setninger som peker på fremtidig handling
+Beskrivelsen skal slutte når du har redegjort for AVVIKET og dets juridiske grunnlag. Hva som skal gjøres med funnet er ikke ditt ansvar — det er meglerens egen vurdering.
 `;
 
 const TOOL_NOTE = `
@@ -32,15 +43,18 @@ VERKTØY DU HAR TILGANG TIL:
 - mcp__pra__pdf_get_page_text: hent tekst fra én side
 - mcp__pra__pdf_render_page: render en side til PNG
 - mcp__pra__analyze_image: kjør Claude vision på en PNG med en spesifikk prompt
-- mcp__pra__lovdata_search: søk på lovdata.no for hjemler
+- mcp__pra__lovdata_search: søk på lovdata.no for hjemler — returnerer URL-er og titler
+- mcp__pra__lovdata_fetch: hent selve lovteksten fra en lovdata.no-URL — bruk alltid denne etter lovdata_search for å lese og sitere faktisk paragraftekst
+- mcp__pra__matrikkel_lookup: slå opp eiendommens offisielle matrikkelnummer (gnr/bnr/kommunenr) i Kartverkets register — nyttig for å verifisere at adressen er korrekt registrert og for å generere en direktelenke til seeiendom.kartverket.no
 - mcp__pra__record_finding: rapporter ETT funn (kall flere ganger for flere funn)
-- WebFetch: hent URL-er (brukbart for lovdata-treff)
 
 ARBEIDSFLYT:
-1. Bruk pdf_inspect først for å se hvilke sider som er aktuelle for ditt fagområde.
-2. Hent eller render relevante sider, og analyser dem.
-3. For HVERT funn du gjør, kall record_finding med tittel, beskrivelse, severity, kategori, og minst én citation.
-4. Når du er ferdig, skriv en kort linje "FERDIG" og avslutt.
+1. Bruk pdf_inspect for å se hvilke sider som er aktuelle for ditt fagområde.
+2. Hent eller render relevante sider og analyser dem.
+3. Bruk matrikkel_lookup med eiendommens fulle adresse (hentet fra dokumentet) for å verifisere at adressen er registrert i Matrikkelen og for å inkludere gnr/bnr i rapporten.
+4. For relevante lovhjemler: bruk lovdata_search for å finne URL-er, deretter lovdata_fetch på den relevante URL-en (bruk gjerne en §-ankret URL for kortere utdrag) for å lese og sitere faktisk paragraftekst.
+5. For HVERT funn du gjør, kall record_finding med tittel, beskrivelse, severity, kategori, og minst én citation.
+6. Når du er ferdig, skriv en kort linje "FERDIG" og avslutt.
 
 VIKTIG: Ikke returner findings som tekst. Bruk record_finding-verktøyet, ellers blir de ikke registrert.
 SVAR ALLTID PÅ NORSK i feltene til record_finding.
@@ -51,15 +65,21 @@ export const TEXT_ANALYSIS_PROMPT = `Du er en ekspert på norsk eiendomsrett spe
 OPPGAVE: Gå gjennom tekstinnholdet i den vedlagte PDF-en og finn alle indikasjoner på potensielle lovlighetsmangler:
 ${ISSUE_EXAMPLES}
 
-KRITISK CROSS-CHECK — gjør dette eksplisitt:
+KRITISK CROSS-CHECK — gjør ALLE disse eksplisitt:
 1. Tell antall soverom som markedsføres i salgsoppgaven (overskrift "X-roms", romoversikt, takstrapportens areal/romtabell).
-2. Sammenlign mot rom-navn på godkjente plantegninger eller seksjoneringstegninger som er vedlagt PDF-en. Et rom som i dag heter "soverom" kan på godkjent tegning være navngitt "bod", "disp.rom", "allrom", "kontor", "atelier", "pikeværelse", "kott" eller stå uten benevnelse. Slike rom-navn-forskjeller er nesten alltid en ulovlig bruksendring og MÅ registreres som finding (én per rom).
+2. Sammenlign mot rom-navn på godkjente plantegninger eller seksjoneringstegninger som er vedlagt PDF-en. Et rom som i dag heter "soverom" kan på godkjent tegning være navngitt "bod", "disp.rom", "allrom", "kontor", "atelier", "atelie", "pikeværelse", "kott", "kopierom", "arkiv", "lager" eller stå uten benevnelse. Slike rom-navn-forskjeller er nesten alltid en ulovlig bruksendring og MÅ registreres som finding (én per rom).
 3. Hvis takstrapporten skriver "godkjente tegninger stemmer med dagens bruk" MEN sier samtidig at "Tegninger Fremvist: Nei" eller tegninger ikke er vedlagt PDF-en, registrer dette som EN finding med:
    - title som starter med eksakt prefiks "Verifikasjonsgap:" (f.eks. "Verifikasjonsgap: takstmann bekrefter samsvar uten å fremvise godkjente tegninger")
    - severity = "low"
    - category = "unknown"
    - citation som siterer både "stemmer med bruk"-utsagnet OG "Tegninger Fremvist: Nei"-linjen
    Slike findings flagger megler om at lovligheten ikke kan bekreftes basert på PDF-en alene og at meglerpakke-tegninger må innhentes. De omgår normal kritikerflyt og inkluderes alltid i rapporten under egen seksjon.
+
+4. Godkjent bruk vs. markedsført bruk (næring → bolig): Sjekk EES (Eiendomsinformasjonsutskrift), matrikkeldata, tekst om byggesaksdokumenter og PBE-tegninger for hva enheten opprinnelig ble godkjent til. Hvis godkjent bruk er næring, kontor, bank, lager, arkiv, garasje eller bileilighet MEN enheten markedsføres og selges som bolig/leilighet/enebolig, er dette en kritisk lovlighetsmangel — registrer som finding med severity="high" og category="unauthorized_changes".
+
+5. Sekundærbygg med fullstendige boenhetsfunksjoner: Sjekk om sekundærbygg (anneks, naust, garasje, uthus, sjøbod, "gjestehus") beskrives med alle tre hovedelementer for en selvstendig boenhet: (a) kjøkken, (b) bad/wc og (c) soverom eller oppholdsrom. Hvis alle tre er til stede uten at bygget er eksplisitt godkjent som selvstendig boenhet eller utleiedel, er dette en ulovlig bruksendring — registrer som finding med severity="high" og category="illegal_rental".
+
+6. Byggets juridiske klassifisering (garasje/bileilighet solgt som enebolig): Hvis byggemappen, PBE-tegninger, EES eller annen dokumentasjon gjennomgående omtaler det som markedsføres som "enebolig" eller "selvstendig leilighet" med betegnelser som "garasje", "garasje med sekundær boenhet", "bileilighet", eller "anneks" — uten at det foreligger byggesøknad og godkjenning for eneboligs-/leilighetsstatus — er dette et alvorlig avvik mellom godkjent og markedsført status. Registrer som finding med severity="high".
 
 For hvert funn skal du registrere:
 - Tydelig, presis beskrivelse av problemet
@@ -95,8 +115,14 @@ Hvis du HAR godkjente tegninger, sammenlign systematisk:
 
 OBLIGATORISK ROM-NAVN-SAMMENLIGNING (høyprioritert — dette er det subtile som ofte mangler):
 - Tell antall soverom (Sov) på den godkjente tegningen vs. antallet salgsoppgaven markedsfører ("3-roms", "X soverom").
-- Sjekk om rom som i dag heter "soverom" er navngitt som "bod", "disp.rom", "allrom", "kontor", "atelier", "pikeværelse" eller "kott" på den godkjente tegningen.
-- Hvis et rom har endret funksjon (f.eks. bod → soverom) UTEN at det er dokumentert bruksendring i salgsoppgaven, registrer ÉN finding per rom som har endret funksjon. Sitatet skal nevne den godkjente romfunksjonen og dagens markedsføring.
+- Sjekk om rom som i dag heter "soverom" er navngitt som "bod", "disp.rom", "allrom", "kontor", "atelier", "atelie", "pikeværelse", "kott", "kopierom", "arkiv", "lager" eller rom uten benevnelse på den godkjente tegningen.
+- Sjekk også om rom som i dag brukes som oppholdsrom/stue på tegningen er merket "næring", "kontor", "bank", "verksted" — dette indikerer ulovlig bruksendring fra næring til bolig.
+- Hvis et rom har endret funksjon UTEN at det er dokumentert bruksendring i salgsoppgaven, registrer ÉN finding per rom som har endret funksjon. Sitatet skal nevne den godkjente romfunksjonen og dagens markedsføring.
+
+SEKUNDÆRBYGG OG BOENHETSFUNKSJONER:
+- Hvis det finnes tegninger for sekundærbygg (anneks, naust, garasje, uthus, sjøbod, "gjestehus"): sjekk om tegningen viser bad/wc + kjøkken/kjøkkenkrok + soverom/oppholdsrom.
+- Kombinasjonen av alle tre = fullverdig boenhet. Hvis bygget ikke er tegnet inn i seksjonering eller på annen måte godkjent som selvstendig boenhet, registrer som finding med severity="high" og category="illegal_rental".
+- Spesielt: en bod/sjøbod/naust omtegnet/innredet med toalett og kjøkken er nesten alltid en ulovlig bruksendring.
 
 ROM-FOR-ROM AVVIK:
 - Endringer i romfunksjon, størrelse, utforming
@@ -192,6 +218,7 @@ Den ENESTE situasjonen der du skal kalle record_finding er når du finner et KON
 - Søknad er avslått av kommunen, men tiltaket er likevel utført
 - Bruksendring er gjennomført uten søknad, dokumentert i salgsoppgave/takst med eksplisitt sitat
 - Tiltak utført i strid med tinglyst rammetillatelse (eksplisitt sitat om uoverensstemmelse)
+- SELVE HOVEDBYGNINGEN (ikke bare et tillegg) har ingen ferdigattest/brukstillatelse etter 1998, OG byggemappen/PBE omtaler det som "garasje", "bileilighet", "garasje med sekundær boenhet", "anneks" eller lignende mens det markedsføres som enebolig/selvstendig bolig. Dette er severity="high" fordi hele byggets juridiske klassifisering er uavklart.
 
 Krav til finding:
 - citations[].quote MÅ være et eksplisitt sitat om avviket (ikke bare "tatt i bruk 1988")

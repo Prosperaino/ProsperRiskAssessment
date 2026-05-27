@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Resonementkjeden — PRA faktasjekk</title>
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --card: #ffffff;
+    --ink: #1a1a1a;
+    --ink-soft: #6b6b6b;
+    --ink-faint: #9a9a9a;
+    --line: #e6e3dc;
+    --line-strong: #d2cec3;
+    --mark: #fff3a3;
+    --mark-strong: #ffd84a;
+    --accent: #2d4ac7;
+    --accent-soft: #eef0fc;
+    --bad: #c8392a;
+    --bad-soft: #fbeae7;
+    --good: #2a7a52;
+    --good-soft: #e8f3ed;
+    --warn: #b97a17;
+    --warn-soft: #fbf3e0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 880px; margin: 0 auto; padding: 36px 24px 80px; }
+
+  /* ── Header ─────────────────────────────────────────── */
+  .finding-head {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 22px 26px; margin-bottom: 26px;
+  }
+  .finding-head .crumbs { font-size: 12px; color: var(--ink-faint);
+    letter-spacing: .04em; text-transform: uppercase; margin-bottom: 10px; }
+  .finding-head h1 { font-size: 22px; line-height: 1.3; margin: 0 0 14px;
+    font-weight: 600; letter-spacing: -.01em; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: #fafaf7; color: var(--ink-soft);
+    font-weight: 500; }
+  .badge.sev { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .badge.ok { background: var(--good-soft); color: var(--good); border-color: transparent; }
+  .badge.disp { background: var(--bad-soft); color: var(--bad); border-color: transparent; display: none; }
+  .badges.is-disputed .ok { display: none; }
+  .badges.is-disputed .disp { display: inline-block; }
+
+  /* ── Chain ──────────────────────────────────────────── */
+  .chain { position: relative; }
+  .chain::before {
+    content: ""; position: absolute; left: 27px; top: 22px; bottom: 22px;
+    width: 2px; background: var(--line-strong); border-radius: 2px; z-index: 0;
+  }
+
+  .link {
+    position: relative; background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px 22px 18px 60px; margin: 14px 0;
+    transition: border-color .18s, box-shadow .18s, background .18s;
+  }
+  .link:hover { border-color: var(--line-strong); }
+  .link.disputed { border-color: var(--bad); background: #fdf6f5; }
+  .link.disputed .id-pill { background: var(--bad); color: white; }
+
+  .id-pill {
+    position: absolute; left: 14px; top: 18px;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--accent); color: white;
+    display: grid; place-items: center;
+    font-weight: 600; font-size: 13px; letter-spacing: .02em;
+    box-shadow: 0 0 0 4px var(--bg);
+    z-index: 1;
+  }
+  .link-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+  .link-title { font-size: 16px; font-weight: 600; line-height: 1.4; margin: 4px 0 2px; }
+  .link-sub { font-size: 13px; color: var(--ink-soft); margin: 0; }
+  .link-actions { display: flex; gap: 6px; flex-shrink: 0; padding-top: 4px; }
+
+  .toggle {
+    border: 1px solid var(--line); background: white; color: var(--ink-soft);
+    font-size: 12px; padding: 5px 10px; border-radius: 7px; cursor: pointer;
+    font-family: inherit; transition: all .15s; user-select: none;
+  }
+  .toggle:hover { border-color: var(--line-strong); color: var(--ink); }
+  .toggle.active { background: var(--bad); color: white; border-color: var(--bad); }
+  .expander { font-size: 12px; color: var(--ink-faint); padding-top: 4px; cursor: pointer; user-select: none; }
+  .expander:hover { color: var(--ink-soft); }
+
+  /* ── Evidence area ──────────────────────────────────── */
+  .evidence { display: none; margin-top: 14px; padding-top: 16px; border-top: 1px dashed var(--line); }
+  .link.open .evidence { display: block; }
+  .evidence-grid { display: grid; gap: 12px; }
+  .evidence-grid.two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 680px) { .evidence-grid.two { grid-template-columns: 1fr; } }
+
+  .snip {
+    background: #faf8f3; border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .snip-label {
+    font-size: 11px; color: var(--ink-faint); letter-spacing: .05em;
+    text-transform: uppercase; font-weight: 600; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .snip-label a { color: var(--accent); text-decoration: none; font-weight: 500; }
+  .snip-label a:hover { text-decoration: underline; }
+  .snip-body { font-size: 13.5px; line-height: 1.55; color: #2a2a2a; }
+  .snip-body.quote { font-family: "Georgia", "Charter", serif; font-style: italic; color: #333; }
+  .snip-body mark { background: var(--mark); color: inherit; padding: 1px 2px; border-radius: 2px; }
+  .snip-body mark.strong { background: var(--mark-strong); }
+
+  /* ── PDF-crop look (faux scanned page section) ──────── */
+  .pdf-page {
+    position: relative; background: #fdfcf6;
+    border: 1px solid #e6e0cc;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.03), 0 6px 16px -6px rgba(0,0,0,0.10);
+    padding: 22px 24px 18px; border-radius: 3px;
+    font-family: "Georgia", "Charter", "Times New Roman", serif;
+    color: #242220; font-size: 12.5px; line-height: 1.6;
+    margin-top: 2px;
+  }
+  .pdf-page::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, #c9c3ad 20%, #c9c3ad 80%, transparent);
+    opacity: .35;
+  }
+  .pdf-page::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, #c9c3ad 20%, #c9c3ad 80%, transparent);
+    opacity: .25;
+  }
+  .pdf-page-num {
+    position: absolute; top: 7px; right: 12px;
+    font-family: -apple-system, sans-serif; font-size: 9.5px;
+    color: #b8b09a; letter-spacing: .12em; font-weight: 600;
+    text-transform: uppercase;
+  }
+  .pdf-p { margin: 0 0 8px; }
+  .pdf-p:last-child { margin-bottom: 0; }
+  .pdf-p.faded { color: #b9b09a; }
+  .pdf-mark {
+    background: linear-gradient(180deg, transparent 6%, #ffe45a 6%, #ffe45a 90%, transparent 90%);
+    padding: 0 2px; color: #1a1a1a;
+    box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  }
+  .pdf-h {
+    font-family: "Georgia", serif; font-size: 11.5px; font-weight: 700;
+    margin: 0 0 9px; color: #1a1a1a;
+    border-bottom: 1px solid #d8d2bf; padding-bottom: 5px;
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  .pdf-letterhead {
+    border-bottom: 2px solid #1a1a1a; padding-bottom: 5px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  }
+  .pdf-letterhead .left { font-family: "Georgia", serif; font-weight: 700; font-size: 12.5px; }
+  .pdf-letterhead .right {
+    font-size: 9.5px; color: #6a6453; font-family: -apple-system, sans-serif;
+    letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+  }
+
+  /* PDF-form-style (egenerklæring) */
+  .pdf-q { margin: 4px 0 6px; }
+  .pdf-q .qnum { color: #8a8470; font-size: 11px; font-family: -apple-system, sans-serif; font-weight: 600; }
+  .pdf-q .qtxt { font-style: italic; }
+  .pdf-q .qans { margin-top: 6px; display: flex; gap: 22px; align-items: center; }
+  .pdf-q .opt { display: inline-flex; align-items: center; gap: 6px; font-family: -apple-system, sans-serif; font-size: 12px; }
+  .pdf-q .box {
+    display: inline-block; width: 13px; height: 13px;
+    border: 1.5px solid #2a2a2a; background: #fdfcf6;
+    text-align: center; line-height: 10px; font-size: 12px; font-weight: 700;
+  }
+  .pdf-q .box.checked { color: #1a1a1a; }
+
+  /* PDF-tabell (matrikkel-utdrag som ser ut som et offisielt skjema) */
+  .pdf-table {
+    width: 100%; border-collapse: collapse; font-size: 11.5px;
+    font-family: "Georgia", serif;
+  }
+  .pdf-table td {
+    padding: 5px 8px 5px 0; border-bottom: 1px dotted #d8d2bf;
+    vertical-align: top;
+  }
+  .pdf-table td:first-child { color: #6a6453; width: 46%; }
+  .pdf-table tr:last-child td { border-bottom: 0; }
+  .pdf-table .v-bad { color: #a83323; font-weight: 600; }
+  .pdf-table .v-ok { color: #2a7a52; font-weight: 600; }
+  .pdf-stamp {
+    display: inline-block; margin-top: 8px; padding: 3px 10px;
+    border: 1.5px solid #a83323; color: #a83323;
+    font-family: -apple-system, sans-serif; font-size: 10px;
+    font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    transform: rotate(-2deg); opacity: .85;
+  }
+
+  /* matrikkel-card */
+  .matrikkel { font-family: "SF Mono", "Menlo", monospace; font-size: 12.5px; }
+  .matrikkel .row { display: flex; padding: 3px 0; border-bottom: 1px dotted #d8d3c4; }
+  .matrikkel .row:last-child { border-bottom: 0; }
+  .matrikkel .k { width: 38%; color: var(--ink-soft); }
+  .matrikkel .v { width: 62%; color: var(--ink); font-weight: 500; }
+  .matrikkel .v.bad { color: var(--bad); font-weight: 600; }
+  .matrikkel .v.ok { color: var(--good); font-weight: 600; }
+
+  /* kommune-svar card */
+  .municipal {
+    background: #fefdfa; border: 1px solid #e0dac4;
+    border-left: 3px solid var(--warn); border-radius: 8px;
+    padding: 10px 12px; font-size: 12.5px;
+  }
+  .municipal .hdr { font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--warn); font-weight: 700; margin-bottom: 6px; }
+  .municipal .row { display: flex; padding: 2px 0; }
+  .municipal .k { width: 55%; color: var(--ink-soft); }
+  .municipal .v { width: 45%; font-weight: 600; }
+  .municipal .v.bad { color: var(--bad); }
+
+  /* legal card */
+  .legal {
+    background: #f5f3ec; border-left: 3px solid var(--accent);
+    border-radius: 6px; padding: 10px 12px; font-size: 13px;
+  }
+  .legal .lref { font-weight: 600; color: var(--accent); font-size: 12px;
+    letter-spacing: .02em; margin-bottom: 4px; }
+
+  /* tidslinje */
+  .tidslinje { padding: 8px 4px 4px; }
+  .tidslinje .axis { position: relative; height: 4px; background: var(--line);
+    border-radius: 2px; margin: 28px 12px 22px; }
+  .tidslinje .axis::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 18%;
+    background: #d8d2bf; border-radius: 2px 0 0 2px;
+  }
+  .tidslinje .tick {
+    position: absolute; top: -7px; width: 16px; height: 16px;
+    border-radius: 50%; background: white; border: 3px solid var(--accent);
+    transform: translateX(-50%);
+  }
+  .tidslinje .tick.threshold { border-color: var(--ink-soft); background: var(--ink-soft); }
+  .tidslinje .tick.event { border-color: var(--bad); background: var(--bad); }
+  .tidslinje .lbl {
+    position: absolute; transform: translateX(-50%); font-size: 11px;
+    color: var(--ink-soft); top: 18px; white-space: nowrap;
+  }
+  .tidslinje .lbl.top { top: -28px; font-weight: 600; color: var(--ink); }
+  .tidslinje .note { font-size: 11.5px; color: var(--ink-soft); text-align: center; margin-top: 4px; }
+
+  /* floor plan svg */
+  .plan-wrap { background: #fbf9f3; border-radius: 8px; padding: 12px;
+    border: 1px solid var(--line); }
+  .plan-wrap svg { display: block; width: 100%; height: auto; }
+  .plan-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px;
+    font-size: 11.5px; color: var(--ink-soft); }
+  .plan-legend .key { display: flex; align-items: center; gap: 5px; }
+  .plan-legend .sw { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* ── Connector arrows ───────────────────────────────── */
+  .connector {
+    position: relative; height: 28px; display: flex; justify-content: center;
+    align-items: center; pointer-events: none;
+  }
+  .connector .label {
+    background: var(--bg); padding: 0 10px; font-size: 11px; color: var(--ink-faint);
+    letter-spacing: .08em; text-transform: uppercase; font-weight: 600; z-index: 1;
+  }
+
+  /* ── Conclusion ─────────────────────────────────────── */
+  .conclusion {
+    margin-top: 22px; position: relative; padding: 26px 28px 26px 60px;
+    background: #1a1a1a; color: white; border-radius: 14px;
+  }
+  .conclusion .id-pill { background: white; color: #1a1a1a; }
+  .conclusion .lead { font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: rgba(255,255,255,.55); font-weight: 600; margin-bottom: 8px; }
+  .conclusion h2 { margin: 0 0 12px; font-size: 19px; line-height: 1.4;
+    font-weight: 600; letter-spacing: -.005em; }
+  .conclusion .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .conclusion .actions button {
+    background: rgba(255,255,255,.1); color: white; border: 1px solid rgba(255,255,255,.18);
+    padding: 7px 12px; border-radius: 7px; font-size: 13px; cursor: pointer; font-family: inherit;
+    transition: background .15s;
+  }
+  .conclusion .actions button:hover { background: rgba(255,255,255,.18); }
+  .conclusion .actions button.primary { background: white; color: #1a1a1a; border-color: white; font-weight: 600; }
+
+  .conclusion.is-disputed { background: var(--bad); }
+  .conclusion .dispute-banner {
+    display: none; margin-top: 14px; padding: 10px 12px;
+    background: rgba(255,255,255,.12); border-radius: 8px;
+    font-size: 13px; line-height: 1.5;
+  }
+  .conclusion.is-disputed .dispute-banner { display: block; }
+  .conclusion .dispute-banner b { font-weight: 600; }
+
+  /* ── Footer / disclaimer ────────────────────────────── */
+  .footer-note {
+    margin-top: 28px; font-size: 12px; color: var(--ink-faint);
+    text-align: center; line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── Funn-header ─────────────────────────────────────── -->
+  <section class="finding-head">
+    <div class="crumbs">Faktasjekk · Funn 1 av 4 · Byggesak</div>
+    <h1>Manglende ferdigattest for loft-tilbygg fra 2005
+        <span style="color:var(--ink-faint); font-weight: 400;">(innredning, fasadeendring, ny trapp, takkvist)</span></h1>
+    <div class="badges" id="finding-badges">
+      <span class="badge sev">Medium alvorlighet</span>
+      <span class="badge ok">✓ Verifisert</span>
+      <span class="badge disp">⚠ Under tvil — bestridt</span>
+      <span class="badge">Konfidens 85%</span>
+    </div>
+  </section>
+
+  <!-- ── Reasoning chain ─────────────────────────────────── -->
+  <div class="chain">
+
+    <!-- ── L1 ────────────────────────────────────────────── -->
+    <article class="link open" data-link="L1">
+      <div class="id-pill">L1</div>
+      <div class="link-head">
+        <div>
+          <div class="link-title">Loftet ble bygget om i 2005 — godkjent som bygningsendring</div>
+          <p class="link-sub">Søknadspliktig tiltak utført og registrert i matrikkelen.</p>
+        </div>
+        <div class="link-actions">
+          <button class="toggle" data-toggle="L1">Uenig</button>
+          <span class="expander">▾</span>
+        </div>
+      </div>
+
+      <div class="evidence">
+        <div class="evidence-grid two">
+          <div class="snip">
+            <div class="snip-label">
+              <span>Salgsoppgave — side 48</span>
+              <a href="#">åpne i PDF →</a>
+            </div>
+            <div class="pdf-page">
+              <div class="pdf-page-num">s. 48</div>
+              <div class="pdf-h">Bygningsmessige endringer</div>
+              <p class="pdf-p faded">Boligen har gjennomgått flere oppgraderinger gjennom årene. Eier opplyser om endringer av betydning:</p>
+              <p class="pdf-p">Selger endret fasade ved å sett inn vinduer i loftsetasjen, loftet er innredet og trapp montert. <span class="pdf-mark">'Delegert vedtak' saksnr. 1179/05, dato 04.07.2005</span> gir godkjent søknad om endringer.</p>
+              <p class="pdf-p faded">Hovedveranda ble bygget med egeninnsats 1995. Bad og kjøkken er oppgradert i hhv. 2012 og 2018.</p>
+            </div>
+          </div>
+
+          <div class="snip">
+            <div class="snip-label">
+              <span>Matrikkel-utdrag — side 81</span>
+              <a href="#">åpne i PDF →</a>
+            </div>
+            <div class="pdf-page">
+              <div class="pdf-page-num">s. 81</div>
+              <div class="pdf-letterhead">
+                <div class="left">Matrikkelrapport — Bygningsendring</div>
+                <div class="right">Kartverket · 29.01.2018</div>
+              </div>
+              <table class="pdf-table">
+                <tr><td>Endringsident</td><td>6326595-1</td></tr>
+                <tr><td>Endringstype</td><td>Tilbygg</td></tr>
+                <tr><td>Areal</td><td>4,0 m² BRA</td></tr>
+                <tr><td>Rammetillatelse</td><td>04.07.2005</td></tr>
+                <tr><td>Igangsettingstillatelse</td><td>04.07.2005</td></tr>
+                <tr><td>Tatt i bruk</td><td class="v-ok">04.07.2005</td></tr>
+                <tr><td>Midlertidig brukstillatelse</td><td>Foreligger</td></tr>
+                <tr><td>Ferdigattest</td><td class="v-bad">— ikke registrert</td></tr>
+              </table>
+              <div class="pdf-stamp">Ikke avsluttet</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="connector"><span class="label">↓ derfor</span></div>
+
+    <!-- ── L2 ────────────────────────────────────────────── -->
+    <article class="link" data-link="L2">
+      <div class="id-pill">L2</div>
+      <div class="link-head">
+        <div>
+          <div class="link-title">Tiltak etter 01.01.1998 utløser krav om ferdigattest</div>
+          <p class="link-sub">Lovreferanse: plan- og bygningsloven § 21-10.</p>
+        </div>
+        <div class="link-actions">
+          <button class="toggle" data-toggle="L2">Uenig</button>
+          <span class="expander">▾</span>
+        </div>
+      </div>
+
+      <div class="evidence">
+        <div class="evidence-grid">
+          <div class="snip">
+            <div class="snip-label"><span>Lovsitat</span><a href="#">lovdata →</a></div>
+            <div class="legal">
+              <div class="lref">pbl. § 21-10. Sluttføring av byggetiltak</div>
+              Søknadspliktige tiltak skal avsluttes med <mark>ferdigattest</mark>, som utstedes av
+              kommunen når det er dokumentert at tiltaket er utført i samsvar med tillatelsen og
+              bestemmelser gitt i eller i medhold av loven. Kravet gjelder for tiltak gjennomført
+              <mark class="strong">etter 1. januar 1998</mark>.
+            </div>
+          </div>
+
+          <div class="snip">
+            <div class="snip-label"><span>Tidslinje</span><span style="color:var(--ink-faint)">tiltaket ligger etter terskel</span></div>
+            <div class="tidslinje">
+              <div class="axis">
+                <div class="tick threshold" style="left: 18%"></div>
+                <div class="lbl top" style="left: 18%">01.01.1998</div>
+                <div class="lbl" style="left: 18%">terskel for ferdigattest-krav</div>
+
+                <div class="tick event" style="left: 52%"></div>
+                <div class="lbl top" style="left: 52%">04.07.2005</div>
+                <div class="lbl" style="left: 52%">tiltaket utført</div>
+
+                <div class="tick" style="left: 95%"></div>
+                <div class="lbl top" style="left: 95%">i dag</div>
+              </div>
+              <div class="note">Tiltaket ligger 7 år etter terskelen — kravet om ferdigattest gjelder.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="connector"><span class="label">↓ og</span></div>
+
+    <!-- ── L3 ────────────────────────────────────────────── -->
+    <article class="link" data-link="L3">
+      <div class="id-pill">L3</div>
+      <div class="link-head">
+        <div>
+          <div class="link-title">Kommunen bekrefter: ingen ferdigattest foreligger</div>
+          <p class="link-sub">Kun midlertidig brukstillatelse — bekreftet i meglerpakke etter eml. § 6-7.</p>
+        </div>
+        <div class="link-actions">
+          <button class="toggle" data-toggle="L3">Uenig</button>
+          <span class="expander">▾</span>
+        </div>
+      </div>
+
+      <div class="evidence">
+        <div class="evidence-grid two">
+          <div class="snip">
+            <div class="snip-label"><span>Meglerpakke — side 97</span><a href="#">åpne i PDF →</a></div>
+            <div class="pdf-page">
+              <div class="pdf-page-num">s. 97</div>
+              <div class="pdf-letterhead">
+                <div class="left">Oslo kommune — Plan- og bygningsetaten</div>
+                <div class="right">eml. § 6-7</div>
+              </div>
+              <p class="pdf-p faded">Etter forespørsel fra megler oversendes følgende opplysninger om eiendommen:</p>
+              <p class="pdf-p"><strong>Brukstillatelse og ferdigattest:</strong> Det foreligger <span class="pdf-mark">midlertidig brukstillatelse</span> på eiendommen. Den midlertidige brukstillatelsen er vedlagt.</p>
+              <p class="pdf-p faded">Det er ikke utstedt ferdigattest for tiltaket. Byggesaken anses derfor ikke som formelt avsluttet.</p>
+            </div>
+          </div>
+
+          <div class="snip">
+            <div class="snip-label"><span>Egenerklæring — side 58</span><a href="#">åpne i PDF →</a></div>
+            <div class="pdf-page">
+              <div class="pdf-page-num">s. 58</div>
+              <div class="pdf-h">Selgers egenerklæring — spørsmål 22</div>
+              <div class="pdf-q">
+                <span class="qnum">Pkt. 22.</span>
+                <span class="qtxt">"Kjenner du til manglende brukstillatelse eller ferdigattest?"</span>
+                <div class="qans">
+                  <span class="opt"><span class="box checked">✗</span> Nei</span>
+                  <span class="opt"><span class="box"></span> Ja</span>
+                </div>
+              </div>
+              <p class="pdf-p faded">Hvis ja, gi nærmere opplysninger om hvilke deler av eiendommen som er berørt:</p>
+              <p class="pdf-p faded" style="border-bottom: 1px solid #d8d2bf; height: 14px;"></p>
+            </div>
+            <div style="margin-top: 10px; padding: 8px 10px; background: var(--bad-soft); border-radius: 6px; font-size: 12px; color: var(--bad);">
+              ⚡ <b>Konflikt:</b> Selgers svar står i motstrid til kommunens registre — må korrigeres i salgsoppgaven.
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="connector"><span class="label">↓ samt</span></div>
+
+    <!-- ── L4 ────────────────────────────────────────────── -->
+    <article class="link" data-link="L4">
+      <div class="id-pill">L4</div>
+      <div class="link-head">
+        <div>
+          <div class="link-title">Arealavvik forsterker behovet for avklaring</div>
+          <p class="link-sub">Matrikkel: 4 m² tilbygg · Takst: 35 m² BRA m/ 3 soverom.</p>
+        </div>
+        <div class="link-actions">
+          <button class="toggle" data-toggle="L4">Uenig</button>
+          <span class="expander">▾</span>
+        </div>
+      </div>
+
+      <div class="evidence">
+        <div class="evidence-grid">
+          <div class="snip">
+            <div class="snip-label">
+              <span>Skjematisk loftsplan — sammenlignet</span>
+              <span style="color:var(--ink-faint)">visualisering basert på takstoppgave</span>
+            </div>
+            <div class="plan-wrap">
+              <svg viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+                <!-- Outer loft outline -->
+                <rect x="20" y="30" width="270" height="180" fill="#fff" stroke="#444" stroke-width="2" />
+                <text x="155" y="22" text-anchor="middle" font-size="12" font-family="sans-serif" fill="#444" font-weight="600">TAKST — 35 m² BRA</text>
+
+                <!-- Interior rooms (takst version) -->
+                <line x1="155" y1="30" x2="155" y2="130" stroke="#888" stroke-width="1.2" />
+                <line x1="20" y1="130" x2="290" y2="130" stroke="#888" stroke-width="1.2" />
+                <line x1="155" y1="130" x2="155" y2="210" stroke="#888" stroke-width="1.2" />
+                <text x="87" y="85" text-anchor="middle" font-size="10" font-family="sans-serif" fill="#666">Sov 1</text>
+                <text x="222" y="85" text-anchor="middle" font-size="10" font-family="sans-serif" fill="#666">Sov 2</text>
+                <text x="87" y="175" text-anchor="middle" font-size="10" font-family="sans-serif" fill="#666">Sov 3</text>
+                <text x="222" y="175" text-anchor="middle" font-size="10" font-family="sans-serif" fill="#666">Trapp/stue</text>
+                <!-- Takkvist indication -->
+                <polygon points="120,30 145,18 170,30" fill="#fff3a3" stroke="#b97a17" stroke-width="1.4" />
+                <text x="145" y="14" text-anchor="middle" font-size="9" fill="#b97a17">takkvist</text>
+
+                <!-- Divider -->
+                <line x1="310" y1="20" x2="310" y2="220" stroke="#d2cec3" stroke-width="1.5" stroke-dasharray="4 4" />
+
+                <!-- Matrikkel version -->
+                <rect x="330" y="30" width="250" height="180" fill="#fafaf7" stroke="#bbb" stroke-width="2" stroke-dasharray="5 4" />
+                <text x="455" y="22" text-anchor="middle" font-size="12" font-family="sans-serif" fill="#444" font-weight="600">MATRIKKEL — 4 m² registrert</text>
+
+                <!-- The 4m² registered area -->
+                <rect x="420" y="40" width="60" height="40" fill="#c8392a" fill-opacity="0.18" stroke="#c8392a" stroke-width="1.6" />
+                <text x="450" y="64" text-anchor="middle" font-size="10" font-family="sans-serif" fill="#c8392a" font-weight="600">4 m²</text>
+                <text x="450" y="76" text-anchor="middle" font-size="8" font-family="sans-serif" fill="#c8392a">(tilbygg)</text>
+
+                <!-- Unregistered area indicator -->
+                <text x="455" y="135" text-anchor="middle" font-size="10" font-family="sans-serif" fill="#888">
+                  Resterende ~31 m²
+                </text>
+                <text x="455" y="150" text-anchor="middle" font-size="10" font-family="sans-serif" fill="#888">
+                  ikke registrert som
+                </text>
+                <text x="455" y="165" text-anchor="middle" font-size="10" font-family="sans-serif" fill="#888">
+                  godkjent endring
+                </text>
+
+                <!-- Arrow + delta -->
+                <path d="M 296 115 Q 305 115 305 115" stroke="#c8392a" stroke-width="0" />
+                <text x="300" y="119" text-anchor="middle" font-size="14" fill="#c8392a" font-weight="700">⚡</text>
+              </svg>
+              <div class="plan-legend">
+                <div class="key"><span class="sw" style="background:#fff3a3; border:1px solid #b97a17"></span>Takkvist</div>
+                <div class="key"><span class="sw" style="background:rgba(200,57,42,.2); border:1px solid #c8392a"></span>Registrert i matrikkel</div>
+                <div class="key"><span class="sw" style="background:#fafaf7; border:1px dashed #bbb"></span>Uregistrert (ikke godkjent)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="snip">
+            <div class="snip-label"><span>Takstmannens forbehold — side 100</span><a href="#">åpne i PDF →</a></div>
+            <div class="pdf-page">
+              <div class="pdf-page-num">s. 100</div>
+              <div class="pdf-h">Forutsetninger og forbehold</div>
+              <p class="pdf-p faded">Verdivurderingen er utarbeidet etter beste skjønn på grunnlag av tilgjengelige opplysninger.</p>
+              <p class="pdf-p">Det er forutsatt i denne rapport at eiendommen er godkjent til dagens bruk. Det er ikke sjekket opplysninger fra tinglysingsregisteret, byggesak, ferdigattest, o.l. <span class="pdf-mark">Rommenes bruk kan være i strid med byggeforskriftene</span> selv om de er måleverdige etter NS 3940.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="connector"><span class="label">↓ konklusjon</span></div>
+
+    <!-- ── Conclusion ────────────────────────────────────── -->
+    <section class="conclusion" id="conclusion">
+      <div class="id-pill">∴</div>
+      <div class="lead">Konklusjon</div>
+      <h2>Byggesaken er ikke formelt avsluttet. Salgsoppgaven og selgers egenerklæring må korrigeres før annonsering.</h2>
+
+      <div class="dispute-banner" id="dispute-banner">
+        <b>Under tvil.</b> Bestridte ledd: <span id="disputed-links">—</span>.
+        Konklusjonen kan ikke legges til grunn uten ny vurdering.
+      </div>
+
+      <div class="actions">
+        <button class="primary">Generér korrigeringstekst</button>
+        <button>Lag spørsmål til selger</button>
+        <button>Eksportér bevis-pakke (PDF)</button>
+      </div>
+    </section>
+
+  </div>
+
+  <p class="footer-note">
+    Prototype · Resonementkjeden — klikk <b>L1–L4</b> for å åpne/lukke kilder. Klikk <b>Uenig</b> for å bestride et ledd og se konklusjonen flagges.
+  </p>
+</div>
+
+<script>
+  // ── expand/collapse links
+  document.querySelectorAll('.link').forEach(link => {
+    const head = link.querySelector('.link-head');
+    head.addEventListener('click', (e) => {
+      if (e.target.closest('.toggle')) return;
+      link.classList.toggle('open');
+      const exp = link.querySelector('.expander');
+      exp.textContent = link.classList.contains('open') ? '▾' : '▸';
+    });
+  });
+
+  // ── disagree toggles
+  const disputed = new Set();
+  function refreshDispute() {
+    const concl = document.getElementById('conclusion');
+    const banner = document.getElementById('disputed-links');
+    const badges = document.getElementById('finding-badges');
+    if (disputed.size === 0) {
+      concl.classList.remove('is-disputed');
+      badges.classList.remove('is-disputed');
+    } else {
+      concl.classList.add('is-disputed');
+      badges.classList.add('is-disputed');
+      banner.textContent = [...disputed].sort().join(', ');
+    }
+  }
+
+  document.querySelectorAll('.toggle').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.toggle;
+      const link = document.querySelector(`.link[data-link="${id}"]`);
+      const active = btn.classList.toggle('active');
+      link.classList.toggle('disputed', active);
+      btn.textContent = active ? 'Bestridt ✓' : 'Uenig';
+      if (active) disputed.add(id); else disputed.delete(id);
+      refreshDispute();
+    });
+  });
+</script>
+</body>
+</html>

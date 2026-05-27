@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { RunEvent, RunRecord, FinalReport } from '@pra/shared';
+import type { RunEvent, RunRecord, FinalReport, Feedback } from '@pra/shared';
 
 type Subscriber = (event: RunEvent) => void;
 
@@ -60,6 +60,23 @@ class RunStore {
       rec.report = report;
       this.persist(runId);
     }
+  }
+
+  setFeedback(runId: string, findingId: string, feedback: Feedback | null): boolean {
+    const rec = this.runs.get(runId);
+    if (!rec) return false;
+    rec.feedbacks ??= {};
+    if (feedback === null) {
+      delete rec.feedbacks[findingId];
+    } else {
+      rec.feedbacks[findingId] = feedback;
+    }
+    this.persist(runId);
+    return true;
+  }
+
+  runDir(runId: string): string | undefined {
+    return this.runDirs.get(runId);
   }
 
   subscribe(runId: string, sub: Subscriber): () => void {

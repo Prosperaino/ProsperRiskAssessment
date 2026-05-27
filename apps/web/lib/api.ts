@@ -1,4 +1,4 @@
-import type { RunEvent, RunRecord } from '@pra/shared';
+import type { RunEvent, RunRecord, FeedbackVerdict } from '@pra/shared';
 
 // Hit the API server directly. Going through the Next.js dev proxy caps
 // uploads at 10 MB (15.5 default), so a 30 MB salgsoppgave dies with 500.
@@ -26,6 +26,30 @@ export async function listRuns(): Promise<RunRecord[]> {
 export async function deleteRun(runId: string): Promise<void> {
   const r = await fetch(`${API}/runs/${runId}`, { method: 'DELETE' });
   if (!r.ok) throw new Error(`Delete failed: ${r.status}`);
+}
+
+export async function setFeedback(
+  runId: string,
+  findingId: string,
+  verdict: FeedbackVerdict | null | undefined,
+  comment?: string,
+  linkComments?: Record<number, string>,
+): Promise<void> {
+  const hasContent =
+    verdict != null ||
+    !!comment ||
+    (linkComments && Object.values(linkComments).some((c) => c.trim()));
+  const body = hasContent ? { verdict, comment, linkComments } : null;
+  const r = await fetch(`${API}/runs/${runId}/feedback/${findingId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`Feedback failed: ${r.status}`);
+}
+
+export function pageImageUrl(runId: string, page: number): string {
+  return `${API}/runs/${runId}/page-image/${page}`;
 }
 
 export function streamEvents(

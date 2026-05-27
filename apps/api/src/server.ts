@@ -2,8 +2,8 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runPipeline, runDirFor, RUNS_BASE_DIR } from '@pra/agents';
 import type { RunEvent } from '@pra/shared';
@@ -74,6 +74,57 @@ app.delete('/runs/:id', async (c) => {
   if (!runStore.get(id)) return c.notFound();
   await runStore.delete(id);
   return c.json({ ok: true });
+});
+
+// Set or clear feedback on a single finding.
+// PUT body: { verdict?: 'agree'|'disagree'|'follow_up', comment?: string, linkComments?: Record<number,string> } | null
+app.put('/runs/:id/feedback/:findingId', async (c) => {
+  const id = c.req.param('id');
+  const findingId = c.req.param('findingId');
+  if (!runStore.get(id)) return c.notFound();
+  const body = (await c.req.json().catch(() => null)) as
+    | { verdict?: 'agree' | 'disagree' | 'follow_up'; comment?: string; linkComments?: Record<number, string> }
+    | null;
+  const feedback = body
+    ? { verdict: body.verdict, comment: body.comment, linkComments: body.linkComments, ts: Date.now() }
+    : null;
+  runStore.setFeedback(id, findingId, feedback);
+  return c.json({ ok: true });
+});
+
+// Serve a rendered PDF page PNG.
+app.get('/runs/:id/page-image/:page', async (c) => {
+  const id = c.req.param('id');
+  const page = Number(c.req.param('page'));
+  if (!Number.isInteger(page) || page < 1) return c.json({ error: 'bad page' }, 400);
+
+  const rec = runStore.get(id);
+  if (!rec) return c.notFound();
+  const dir = runStore.runDir(id);
+  if (!dir) return c.notFound();
+
+  // The pipeline names rendered PNGs `<pdfBasename>_p<n>.png`.
+  const base = rec.pdfName.replace(/\.pdf$/i, '');
+  const candidates = [
+    join(dir, 'page-images', `${base}_p${page}.png`),
+    join(dir, 'page-images', `report_p${page}.png`),
+  ];
+  let path: string | undefined;
+  for (const p of candidates) {
+    if (existsSync(p)) {
+      path = p;
+      break;
+    }
+  }
+  if (!path) return c.notFound();
+
+  const buf = await readFile(path);
+  return new Response(new Uint8Array(buf), {
+    headers: {
+      'Content-Type': 'image/png',
+      'Cache-Control': 'public, max-age=86400',
+    },
+  });
 });
 
 app.post('/runs', async (c) => {

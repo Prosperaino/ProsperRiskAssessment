@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { join } from 'node:path';
 import { inspectPdf, getPageText, renderPage } from './pdf.js';
 import { analyzeImage } from './vision.js';
+import { lookupMatrikkel } from './matrikkel.js';
+import { fetchLovdataContent } from './lovdata.js';
 
 export interface PraToolContext {
   pdfPath: string;
@@ -57,7 +59,7 @@ export function createPraMcpServer(ctx: PraToolContext) {
 
   const lovdataSearchTool = tool(
     'lovdata_search',
-    'Search lovdata.no for relevant Norwegian property law / regulations. Returns top hits with URLs.',
+    'Search lovdata.no for relevant Norwegian property law / regulations. Returns top hits with URLs. Follow up with lovdata_fetch to read the actual legal text.',
     { query: z.string().describe('Search query in Norwegian, e.g. "byggesøknad terrasse plan- og bygningsloven"') },
     async ({ query }) => {
       const url = `https://lovdata.no/sok?q=${encodeURIComponent(query)}`;
@@ -75,6 +77,42 @@ export function createPraMcpServer(ctx: PraToolContext) {
       } catch (e) {
         return {
           content: [{ type: 'text', text: `Lovdata search failed: ${(e as Error).message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  const lovdataFetchTool = tool(
+    'lovdata_fetch',
+    'Fetch and extract the actual legal text from a lovdata.no URL (e.g. from lovdata_search results). Returns clean Norwegian law text you can cite verbatim in findings. Use a §-anchored URL (e.g. /lov/2008-06-27-71/§20-1) to get just one section instead of the full act.',
+    { url: z.string().url().describe('Full lovdata.no URL, e.g. "https://lovdata.no/lov/2008-06-27-71/§20-1"') },
+    async ({ url }) => {
+      try {
+        const text = await fetchLovdataContent(url);
+        return { content: [{ type: 'text', text }] };
+      } catch (e) {
+        return {
+          content: [{ type: 'text', text: `lovdata_fetch feilet: ${(e as Error).message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  const matrikkelLookupTool = tool(
+    'matrikkel_lookup',
+    'Look up a Norwegian property in the national Matrikkel register via Kartverket\'s public API. Returns the official matrikkel numbers (gnr/bnr/kommunenr), municipality, and a seeiendom.kartverket.no link for further manual research. NOTE: building type, approved use (bolig/næring), and registered area require a paid Kartverket API agreement and are not returned here — use the seeiendom link for those details.',
+    {
+      address: z.string().describe('Full street address to look up, e.g. "Øvre Langgate 41A, Tønsberg" or "Karl Johans gate 1, Oslo". Include municipality name for best results.'),
+    },
+    async ({ address }) => {
+      try {
+        const result = await lookupMatrikkel(address);
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      } catch (e) {
+        return {
+          content: [{ type: 'text', text: `matrikkel_lookup feilet: ${(e as Error).message}` }],
           isError: true,
         };
       }
@@ -126,6 +164,8 @@ export function createPraMcpServer(ctx: PraToolContext) {
       pdfRenderPageTool,
       analyzeImageTool,
       lovdataSearchTool,
+      lovdataFetchTool,
+      matrikkelLookupTool,
       recordFindingTool,
     ],
   });
@@ -136,6 +176,8 @@ export function createPraMcpServer(ctx: PraToolContext) {
     'mcp__pra__pdf_render_page',
     'mcp__pra__analyze_image',
     'mcp__pra__lovdata_search',
+    'mcp__pra__lovdata_fetch',
+    'mcp__pra__matrikkel_lookup',
     'mcp__pra__record_finding',
   ] };
 }
